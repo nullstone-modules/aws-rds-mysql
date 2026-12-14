@@ -1,3 +1,7 @@
+# 0.4.0 (Dec 14, 2026)
+* Switched `metrics_reader` from an IAM user with access keys to an IAM role assumable by the Nullstone agent. The output is now `{ role_arn, session_duration }` and no longer sensitive.
+* Upgrading deletes the `log-reader-*` IAM user and its access key.
+
 # 0.3.1 (Sep 21, 2026)
 * Enabled `copy_tags_to_snapshot` so automated and final snapshots carry the workspace tags.
 

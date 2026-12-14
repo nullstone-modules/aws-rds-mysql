@@ -12,18 +12,32 @@ resource "aws_cloudwatch_log_group" "this" {
   tags              = local.tags
 }
 
-resource "aws_iam_user" "log_reader" {
-  name = "log-reader-${local.resource_name}"
-  tags = local.tags
+// Assumed by the Nullstone agent to read logs and metrics; no long-lived keys.
+resource "aws_iam_role" "log_reader" {
+  name               = "log-reader-${local.resource_name}"
+  tags               = local.tags
+  assume_role_policy = data.aws_iam_policy_document.log_reader_assume.json
 }
 
-resource "aws_iam_access_key" "log_reader" {
-  user = aws_iam_user.log_reader.name
+data "aws_iam_policy_document" "log_reader_assume" {
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "sts:AssumeRole",
+      "sts:SetSourceIdentity",
+    ]
+
+    principals {
+      type        = "AWS"
+      identifiers = [local.ns_agent_user_arn]
+    }
+  }
 }
 
-resource "aws_iam_user_policy" "log_reader" {
+resource "aws_iam_role_policy" "log_reader" {
   name   = "AllowReadLogsAndMetrics"
-  user   = aws_iam_user.log_reader.name
+  role   = aws_iam_role.log_reader.name
   policy = data.aws_iam_policy_document.log_reader.json
 }
 
@@ -41,7 +55,8 @@ data "aws_iam_policy_document" "log_reader" {
       "logs:Filter*"
     ]
 
-    resources = [for group in aws_cloudwatch_log_group.this : group.arn]
+    // Log group actions need the bare ARN; log stream actions need the `:*` form.
+    resources = flatten([for group in aws_cloudwatch_log_group.this : [group.arn, "${group.arn}:*"]])
   }
 
   statement {
